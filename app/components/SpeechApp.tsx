@@ -5,6 +5,7 @@ import { Counter } from "./Counter";
 import { AIPanel } from "./AIPanel";
 import { HistoryPanel, HistoryItem } from "./HistoryPanel";
 import { LiveTranslate } from "./LiveTranslate";
+import { SpellCheck } from "./SpellCheck";
 
 export function SpeechApp() {
   const [mode, setMode] = useState<"stt" | "live">("stt");
@@ -200,6 +201,9 @@ export function SpeechApp() {
               🗑 Устгах
             </button>
           </div>
+
+          {/* Үгийн алдаа шалгагч */}
+          <SpellCheck text={finalText} onApply={handleAIResult} />
 
           {error && (
             <div className="flex items-center gap-2 bg-red-950 border border-red-800 rounded-xl px-4 py-3 text-sm text-red-300">

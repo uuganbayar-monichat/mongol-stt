@@ -74,6 +74,12 @@ export async function POST(req: NextRequest) {
 
   const prompts: Record<string, string> = {
     grammar: `Дараах Монгол текстийн дүрмийн алдааг засч, зөв хэлбэрт оруул. Зөвхөн засагдсан текстийг буцаа, тайлбар өгөхгүй:\n\n${text}`,
+    spellcheck: `Чи Монгол хэлний зөв бичгийн дүрмийн шалгагч. Дараах текстээс зөв бичгийн болон дүрмийн алдаатай үгсийг ол. Хариуг ЗӨВХӨН дараах JSON массив хэлбэрээр буцаа, өөр юу ч бичихгүй:
+[{"wrong":"алдаатай үг текстэд байгаагаараа","suggestions":["зөв хувилбар 1","зөв хувилбар 2"],"reason":"алдааны товч тайлбар"}]
+Алдаа байхгүй бол хоосон массив [] буцаа.
+
+Текст:
+${text}`,
     summarize: `Дараах Монгол текстийг товчлон хураангуйл. Зөвхөн хураангуйг буцаа:\n\n${text}`,
     translate_en: `Translate the following Mongolian text to English. Return only the translation:\n\n${text}`,
     translate_ja: `次のモンゴル語テキストを日本語に翻訳してください。翻訳のみ返してください:\n\n${text}`,
@@ -94,6 +100,21 @@ export async function POST(req: NextRequest) {
       result = await googleTranslate(text, targetLang);
     } else {
       result = hasAnthropicKey ? await askAnthropic(prompt) : await askOllama(prompt);
+    }
+    if (action === "spellcheck") {
+      // Модель заримдаа ```json ... ``` хүрээтэй буцаадаг — цэвэрлэж parse хийнэ
+      const cleaned = result.replace(/```json|```/g, "").trim();
+      const start = cleaned.indexOf("[");
+      const end = cleaned.lastIndexOf("]");
+      let errors: unknown[] = [];
+      if (start !== -1 && end > start) {
+        try {
+          errors = JSON.parse(cleaned.slice(start, end + 1));
+        } catch {
+          errors = [];
+        }
+      }
+      return NextResponse.json({ errors });
     }
     return NextResponse.json({ result });
   } catch (err) {
