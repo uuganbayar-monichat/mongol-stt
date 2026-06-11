@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { Counter } from "./Counter";
 import { AIPanel } from "./AIPanel";
@@ -143,7 +143,7 @@ export function SpeechApp() {
             />
             {interimText && (
               <p className="text-xs text-gray-500 px-1">
-                <span className="text-yellow-400/70 italic">"{interimText}"</span> — таниж байна...
+                <span className="text-yellow-400/70 italic">&ldquo;{interimText}&rdquo;</span> — таниж байна...
               </p>
             )}
             <Counter text={displayText} />

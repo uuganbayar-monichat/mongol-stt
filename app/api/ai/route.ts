@@ -1,7 +1,50 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest, NextResponse } from "next/server";
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || "";
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
+const OLLAMA_URL = process.env.OLLAMA_URL || "http://localhost:11434";
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "gemma4";
+
+const hasAnthropicKey = ANTHROPIC_KEY.startsWith("sk-ant-");
+
+async function askAnthropic(prompt: string): Promise<string> {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": ANTHROPIC_KEY,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 2048,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Anthropic алдаа ${res.status}: ${body.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  return data.content?.[0]?.text ?? "";
+}
+
+async function askOllama(prompt: string): Promise<string> {
+  const res = await fetch(`${OLLAMA_URL}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: OLLAMA_MODEL,
+      messages: [{ role: "user", content: prompt }],
+      stream: false,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Ollama алдаа: ${res.status}`);
+  }
+  const data = await res.json();
+  return data.message?.content ?? "";
+}
 
 export async function POST(req: NextRequest) {
   const { text, action, targetLang } = await req.json();
@@ -26,16 +69,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const message = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
-    });
-
-    const content = message.content[0];
-    const result = content.type === "text" ? content.text : "";
+    const result = hasAnthropicKey
+      ? await askAnthropic(prompt)
+      : await askOllama(prompt);
     return NextResponse.json({ result });
-  } catch {
-    return NextResponse.json({ error: "AI алдаа гарлаа" }, { status: 500 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "AI алдаа гарлаа";
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
