@@ -4,8 +4,10 @@ import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { Counter } from "./Counter";
 import { AIPanel } from "./AIPanel";
 import { HistoryPanel, HistoryItem } from "./HistoryPanel";
+import { LiveTranslate } from "./LiveTranslate";
 
 export function SpeechApp() {
+  const [mode, setMode] = useState<"stt" | "live">("stt");
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
   const [error, setError] = useState("");
@@ -95,13 +97,38 @@ export function SpeechApp() {
             <p className="text-xs text-gray-500">AI-д суурилсан яриа таних систем</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-gray-500">
-          <span className="w-2 h-2 rounded-full bg-green-500 inline-block"></span>
-          Нэвтрэлгүй ашиглах боломжтой
+        <div className="flex items-center gap-4">
+          <div className="flex gap-1 bg-gray-900 border border-gray-800 rounded-xl p-1">
+            <button
+              onClick={() => setMode("stt")}
+              className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                mode === "stt" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-gray-200"
+              }`}
+            >
+              🎙 Яриа → Текст
+            </button>
+            <button
+              onClick={() => setMode("live")}
+              className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                mode === "live" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-gray-200"
+              }`}
+            >
+              🌐 Шууд орчуулга
+            </button>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-gray-500">
+            <span className="w-2 h-2 rounded-full bg-green-500 inline-block"></span>
+            Нэвтрэлгүй ашиглах боломжтой
+          </div>
         </div>
       </header>
 
       {/* Main */}
+      {mode === "live" ? (
+        <div className="flex-1 p-6 overflow-y-auto">
+          <LiveTranslate />
+        </div>
+      ) : (
       <div className="flex flex-1 overflow-hidden">
         {/* Left panel */}
         <main className="flex-1 flex flex-col p-6 gap-4 min-w-0">
@@ -231,6 +258,7 @@ export function SpeechApp() {
           </div>
         </aside>
       </div>
+      )}
     </div>
   );
 }
