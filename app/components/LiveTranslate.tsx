@@ -101,13 +101,13 @@ export function LiveTranslate() {
             model: MODEL,
             generationConfig: {
               responseModalities: ["AUDIO"],
-              inputAudioTranscription: {},
-              outputAudioTranscription: {},
               translationConfig: {
                 targetLanguageCode: target,
                 echoTargetLanguage: true,
               },
             },
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
           },
         })
       );
