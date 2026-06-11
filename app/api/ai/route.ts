@@ -29,6 +29,25 @@ async function askAnthropic(prompt: string): Promise<string> {
   return data.content?.[0]?.text ?? "";
 }
 
+// Google Translate-ийн нээлттэй endpoint — key шаардахгүй, Vercel дээр ажиллана
+async function googleTranslate(text: string, target: string): Promise<string> {
+  const url =
+    "https://translate.googleapis.com/translate_a/single?client=gtx&sl=mn&tl=" +
+    encodeURIComponent(target) +
+    "&dt=t&q=" +
+    encodeURIComponent(text);
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Орчуулгын алдаа: ${res.status}`);
+  }
+  const data = await res.json();
+  // Хариу: [[["орчуулга","эх",...],...],...]
+  const segments: string[] = (data?.[0] ?? []).map(
+    (seg: unknown[]) => (seg?.[0] as string) ?? ""
+  );
+  return segments.join("");
+}
+
 async function askOllama(prompt: string): Promise<string> {
   const res = await fetch(`${OLLAMA_URL}/api/chat`, {
     method: "POST",
@@ -69,12 +88,19 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = hasAnthropicKey
-      ? await askAnthropic(prompt)
-      : await askOllama(prompt);
+    let result: string;
+    if (action === "translate") {
+      // Орчуулга — Google Translate (key шаардахгүй)
+      result = await googleTranslate(text, targetLang);
+    } else {
+      result = hasAnthropicKey ? await askAnthropic(prompt) : await askOllama(prompt);
+    }
     return NextResponse.json({ result });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "AI алдаа гарлаа";
+    let msg = err instanceof Error ? err.message : "AI алдаа гарлаа";
+    if (action !== "translate" && !hasAnthropicKey) {
+      msg = "AI түлхүүр тохируулаагүй байна (ANTHROPIC_API_KEY). Орчуулга key-гүйгээр ажиллана.";
+    }
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
