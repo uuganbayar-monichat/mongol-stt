@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useSpeechRecognition } from "../hooks/useSpeechRecognition";
 import { Counter } from "./Counter";
 import { AIPanel } from "./AIPanel";
@@ -45,6 +45,23 @@ export function SpeechApp() {
   const { isListening, start, stop } = useSpeechRecognition({ onResult, onError });
 
   const displayText = finalText + (interimText ? (finalText ? " " : "") + interimText : "");
+
+  // Зогсоход үлдсэн түр таамаг бичвэрийг баталгаажсанд нэгтгэнэ — үг алдагдахгүй
+  function handleStop() {
+    stop();
+    if (interimText) {
+      setFinalText((prev) => prev + (prev ? " " : "") + interimText);
+      setInterimText("");
+    }
+  }
+
+  // Шууд харагдацыг автоматаар доош гүйлгэнэ
+  const liveViewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isListening && liveViewRef.current) {
+      liveViewRef.current.scrollTop = liveViewRef.current.scrollHeight;
+    }
+  }, [isListening, displayText]);
 
   function handleCopy() {
     if (!displayText.trim()) return;
@@ -157,7 +174,7 @@ export function SpeechApp() {
                 <div className="absolute inset-0 rounded-full bg-red-500 opacity-30 recording-ring"></div>
               )}
               <button
-                onClick={isListening ? stop : start}
+                onClick={isListening ? handleStop : start}
                 className={`relative w-20 h-20 rounded-full flex items-center justify-center text-3xl shadow-lg transition-all duration-200 ${
                   isListening
                     ? "bg-red-600 hover:bg-red-700 scale-110"
@@ -178,19 +195,31 @@ export function SpeechApp() {
           </div>
           )}
 
-          {/* Text area */}
+          {/* Text area — бичих үед баталгаажсан нь тод, түр таамаг нь бүдэг харагдана */}
           <div className="flex-1 flex flex-col gap-2">
-            <textarea
-              value={displayText}
-              onChange={handleTextChange}
-              placeholder="Энд таны яриа текст болж гарна..."
-              className="flex-1 min-h-48 bg-gray-900 border border-gray-700 rounded-2xl p-4 text-gray-100 placeholder-gray-600 resize-none outline-none focus:border-blue-500 transition-colors text-base leading-relaxed"
-              style={{ color: interimText ? undefined : undefined }}
-            />
-            {interimText && (
-              <p className="text-xs text-gray-500 px-1">
-                <span className="text-yellow-400/70 italic">&ldquo;{interimText}&rdquo;</span> — таниж байна...
-              </p>
+            {isListening ? (
+              <div
+                ref={liveViewRef}
+                className="flex-1 min-h-48 bg-gray-900 border border-blue-800 rounded-2xl p-4 text-base leading-relaxed overflow-y-auto whitespace-pre-wrap"
+              >
+                {!finalText && !interimText && (
+                  <span className="text-gray-600">Энд таны яриа текст болж гарна...</span>
+                )}
+                <span className="text-gray-100">{finalText}</span>
+                {interimText && (
+                  <span className="text-gray-500 italic">
+                    {(finalText ? " " : "") + interimText}
+                  </span>
+                )}
+                <span className="inline-block w-0.5 h-5 bg-blue-400 ml-0.5 align-text-bottom animate-pulse" />
+              </div>
+            ) : (
+              <textarea
+                value={displayText}
+                onChange={handleTextChange}
+                placeholder="Энд таны яриа текст болж гарна..."
+                className="flex-1 min-h-48 bg-gray-900 border border-gray-700 rounded-2xl p-4 text-gray-100 placeholder-gray-600 resize-none outline-none focus:border-blue-500 transition-colors text-base leading-relaxed"
+              />
             )}
             <Counter text={displayText} />
           </div>

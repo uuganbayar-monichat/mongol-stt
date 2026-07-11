@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const WS_BASE =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
@@ -25,8 +25,8 @@ export function LiveTranslate() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [target, setTarget] = useState("en");
-  const [inputText, setInputText] = useState("");
-  const [outputText, setOutputText] = useState("");
+  // Done — turn дууссан баталгаажсан бичвэр (тод), live — явагдаж буй turn-ийн бичвэр (бүдэг)
+  const [txt, setTxt] = useState({ inDone: "", inLive: "", outDone: "", outLive: "" });
   const [muted, setMuted] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -58,8 +58,7 @@ export function LiveTranslate() {
 
   async function start() {
     setError("");
-    setInputText("");
-    setOutputText("");
+    setTxt({ inDone: "", inLive: "", outDone: "", outLive: "" });
     setStatus("Холбогдож байна...");
 
     let token = "";
@@ -134,15 +133,25 @@ export function LiveTranslate() {
             inputTranscription?: { text?: string };
             outputTranscription?: { text?: string };
             modelTurn?: { parts?: { inlineData?: { data?: string } }[] };
+            turnComplete?: boolean;
           }
         | undefined;
       if (!sc) return;
 
       if (sc.inputTranscription?.text) {
-        setInputText((p) => p + sc.inputTranscription!.text);
+        setTxt((t) => ({ ...t, inLive: t.inLive + sc.inputTranscription!.text }));
       }
       if (sc.outputTranscription?.text) {
-        setOutputText((p) => p + sc.outputTranscription!.text);
+        setTxt((t) => ({ ...t, outLive: t.outLive + sc.outputTranscription!.text }));
+      }
+      if (sc.turnComplete) {
+        // Turn дуусмагц явцын бичвэрийг баталгаажсан руу шилжүүлнэ
+        setTxt((t) => ({
+          inDone: t.inDone + t.inLive + (t.inLive ? "\n" : ""),
+          inLive: "",
+          outDone: t.outDone + t.outLive + (t.outLive ? "\n" : ""),
+          outLive: "",
+        }));
       }
       for (const part of sc.modelTurn?.parts ?? []) {
         if (part.inlineData?.data) playChunk(part.inlineData.data);
@@ -199,7 +208,23 @@ export function LiveTranslate() {
     streamRef.current = null;
     setActive(false);
     setStatus("");
+    // Зогсоход явцын бичвэрийг баталгаажсанд нэгтгэнэ
+    setTxt((t) => ({
+      inDone: t.inDone + t.inLive,
+      inLive: "",
+      outDone: t.outDone + t.outLive,
+      outLive: "",
+    }));
   }
+
+  // Бичвэр нэмэгдэхэд хоёр самбарыг автоматаар доош гүйлгэнэ
+  const inPaneRef = useRef<HTMLDivElement>(null);
+  const outPaneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    for (const ref of [inPaneRef, outPaneRef]) {
+      if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+    }
+  }, [txt]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -250,16 +275,36 @@ export function LiveTranslate() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
         <div className="flex flex-col gap-2">
           <span className="text-xs text-gray-500 uppercase tracking-wide">Таны яриа (Монгол)</span>
-          <div className="flex-1 min-h-40 bg-gray-900 border border-gray-700 rounded-2xl p-4 text-gray-100 text-base leading-relaxed overflow-y-auto whitespace-pre-wrap">
-            {inputText || <span className="text-gray-600">Энд таны яриа гарна...</span>}
+          <div
+            ref={inPaneRef}
+            className="flex-1 min-h-40 max-h-80 bg-gray-900 border border-gray-700 rounded-2xl p-4 text-base leading-relaxed overflow-y-auto whitespace-pre-wrap"
+          >
+            {!txt.inDone && !txt.inLive && (
+              <span className="text-gray-600">Энд таны яриа гарна...</span>
+            )}
+            <span className="text-gray-100">{txt.inDone}</span>
+            {txt.inLive && <span className="text-gray-500 italic">{txt.inLive}</span>}
+            {active && (
+              <span className="inline-block w-0.5 h-5 bg-blue-400 ml-0.5 align-text-bottom animate-pulse" />
+            )}
           </div>
         </div>
         <div className="flex flex-col gap-2">
           <span className="text-xs text-gray-500 uppercase tracking-wide">
             Орчуулга ({LANGS.find((l) => l.code === target)?.label})
           </span>
-          <div className="flex-1 min-h-40 bg-gray-900 border border-blue-900 rounded-2xl p-4 text-blue-100 text-base leading-relaxed overflow-y-auto whitespace-pre-wrap">
-            {outputText || <span className="text-gray-600">Орчуулга энд гарна...</span>}
+          <div
+            ref={outPaneRef}
+            className="flex-1 min-h-40 max-h-80 bg-gray-900 border border-blue-900 rounded-2xl p-4 text-base leading-relaxed overflow-y-auto whitespace-pre-wrap"
+          >
+            {!txt.outDone && !txt.outLive && (
+              <span className="text-gray-600">Орчуулга энд гарна...</span>
+            )}
+            <span className="text-blue-100">{txt.outDone}</span>
+            {txt.outLive && <span className="text-blue-300/50 italic">{txt.outLive}</span>}
+            {active && (
+              <span className="inline-block w-0.5 h-5 bg-blue-400 ml-0.5 align-text-bottom animate-pulse" />
+            )}
           </div>
         </div>
       </div>
