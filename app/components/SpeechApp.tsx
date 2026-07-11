@@ -6,9 +6,10 @@ import { AIPanel } from "./AIPanel";
 import { HistoryPanel, HistoryItem } from "./HistoryPanel";
 import { LiveTranslate } from "./LiveTranslate";
 import { SpellCheck } from "./SpellCheck";
+import { Transcribe } from "./Transcribe";
 
 export function SpeechApp() {
-  const [mode, setMode] = useState<"stt" | "live">("stt");
+  const [mode, setMode] = useState<"stt" | "transcribe" | "live">("stt");
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
   const [error, setError] = useState("");
@@ -87,6 +88,11 @@ export function SpeechApp() {
     setInterimText("");
   }
 
+  function handleTranscribed(text: string) {
+    setFinalText((prev) => (prev ? prev + "\n\n" : "") + text);
+    setInterimText("");
+  }
+
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col">
       {/* Header */}
@@ -107,6 +113,14 @@ export function SpeechApp() {
               }`}
             >
               🎙 Яриа → Текст
+            </button>
+            <button
+              onClick={() => setMode("transcribe")}
+              className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                mode === "transcribe" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-gray-200"
+              }`}
+            >
+              🎧 Бичлэг / Файл
             </button>
             <button
               onClick={() => setMode("live")}
@@ -133,7 +147,10 @@ export function SpeechApp() {
       <div className="flex flex-1 overflow-hidden">
         {/* Left panel */}
         <main className="flex-1 flex flex-col p-6 gap-4 min-w-0">
-          {/* Mic button */}
+          {/* Оролтын хэсэг: шууд яриа эсвэл бичлэг/файл */}
+          {mode === "transcribe" ? (
+            <Transcribe onText={handleTranscribed} />
+          ) : (
           <div className="flex flex-col items-center gap-4 py-6">
             <div className="relative">
               {isListening && (
@@ -159,6 +176,7 @@ export function SpeechApp() {
               )}
             </p>
           </div>
+          )}
 
           {/* Text area */}
           <div className="flex-1 flex flex-col gap-2">
@@ -212,10 +230,12 @@ export function SpeechApp() {
             </div>
           )}
 
-          {/* Chrome notice */}
-          <p className="text-xs text-gray-600 text-center">
-            💡 Хамгийн сайн ажиллахын тулд <span className="text-gray-400">Google Chrome</span> хөтөч ашиглана уу
-          </p>
+          {/* Chrome notice — зөвхөн Web Speech горимд хамаатай */}
+          {mode === "stt" && (
+            <p className="text-xs text-gray-600 text-center">
+              💡 Хамгийн сайн ажиллахын тулд <span className="text-gray-400">Google Chrome</span> хөтөч ашиглана уу
+            </p>
+          )}
         </main>
 
         {/* Right sidebar */}
@@ -275,6 +295,13 @@ function Instructions() {
         <div>
           <p className="text-gray-200 font-medium mb-1">Яриа бичих</p>
           <p>Микрофоны товчийг дарж Монгол хэлээр ярьж эхлэнэ үү. Яриа автоматаар текст болно.</p>
+        </div>
+      </div>
+      <div className="flex gap-3">
+        <span className="text-xl">🎧</span>
+        <div>
+          <p className="text-gray-200 font-medium mb-1">Бичлэг / Файл</p>
+          <p>Бичлэг хийж дуусмагц эсвэл аудио файл оруулж серверээр өндөр нарийвчлалтай хөрвүүлнэ. Бүх хөтөч дээр ажиллана.</p>
         </div>
       </div>
       <div className="flex gap-3">
